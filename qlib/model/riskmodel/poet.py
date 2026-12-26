@@ -61,8 +61,10 @@ class POETCovEstimator(RiskModel):
 
         lamb = rate * self.thresh
         SuPCA = uhat.dot(uhat.T) / n
-        SuDiag = np.diag(np.diag(SuPCA))
-        R = np.linalg.inv(SuDiag**0.5).dot(SuPCA).dot(np.linalg.inv(SuDiag**0.5))
+        std = np.sqrt(np.diag(SuPCA))
+        scale = np.outer(std, std)
+        # A constant residual contributes no covariance, even when the factor exposure is nonzero.
+        R = np.divide(SuPCA, scale, out=np.zeros_like(SuPCA), where=scale != 0)
 
         if self.thresh_method == self.THRESH_HARD:
             M = R * (np.abs(R) > lamb)
@@ -77,7 +79,7 @@ class POETCovEstimator(RiskModel):
             M = M1 + M2 + M3
 
         Rthresh = M - np.diag(np.diag(M)) + np.eye(p)
-        SigmaU = (SuDiag**0.5).dot(Rthresh).dot(SuDiag**0.5)
+        SigmaU = scale * Rthresh
         SigmaY = SigmaU + Lowrank
 
         return SigmaY
