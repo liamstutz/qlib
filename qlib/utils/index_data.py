@@ -474,7 +474,7 @@ class IndexData(metaclass=index_data_ops_creator):
     def sum(self, axis=None, dtype=None, out=None):
         assert out is None and dtype is None, "`out` is just for compatible with numpy's aggregating function"
         # FIXME: weird logic and not general
-        if axis is None:
+        if axis is None or (self.ndim == 1 and axis == 0):
             return np.nansum(self.data)
         elif axis == 0:
             tmp_data = np.nansum(self.data, axis=0)
@@ -488,7 +488,7 @@ class IndexData(metaclass=index_data_ops_creator):
     def mean(self, axis=None, dtype=None, out=None):
         assert out is None and dtype is None, "`out` is just for compatible with numpy's aggregating function"
         # FIXME: weird logic and not general
-        if axis is None:
+        if axis is None or (self.ndim == 1 and axis == 0):
             return np.nanmean(self.data)
         elif axis == 0:
             tmp_data = np.nanmean(self.data, axis=0)

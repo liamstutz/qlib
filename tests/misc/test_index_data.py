@@ -6,6 +6,19 @@ import unittest
 
 
 class IndexDataTest(unittest.TestCase):
+    def test_single_data_axis_zero_reductions(self):
+        data = idd.SingleData([1.0, np.nan, 5.0], index=["A", "B", "C"])
+        for reduce, expected in [(np.sum, 6.0), (np.mean, 3.0)]:
+            with self.subTest(reduce=reduce.__name__):
+                result = reduce(data, axis=0)
+                self.assertTrue(np.isscalar(result))
+                self.assertEqual(result, expected)
+
+    def test_multi_data_axis_zero_reductions(self):
+        data = idd.MultiData([[1.0, np.nan], [5.0, 4.0]], columns=["A", "B"])
+        self.assertEqual(data.sum(axis=0).to_dict(), {"A": 6.0, "B": 4.0})
+        self.assertEqual(data.mean(axis=0).to_dict(), {"A": 3.0, "B": 4.0})
+
     def test_index_single_data(self):
         # Auto broadcast for scalar
         sd = idd.SingleData(0, index=["foo", "bar"])
