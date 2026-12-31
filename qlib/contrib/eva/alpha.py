@@ -175,8 +175,19 @@ def calc_ic(pred: pd.Series, label: pd.Series, date_col="datetime", dropna=False
         ic and rank ic
     """
     df = pd.DataFrame({"pred": pred, "label": label})
-    ic = df.groupby(date_col, group_keys=False).apply(lambda df: df["pred"].corr(df["label"]))
-    ric = df.groupby(date_col, group_keys=False).apply(lambda df: df["pred"].corr(df["label"], method="spearman"))
+    by_date = df.groupby(date_col, group_keys=False)
+    if not by_date.ngroups:
+        dates = by_date.size().index
+        return pd.Series(index=dates, dtype=float), pd.Series(index=dates, dtype=float)
+
+    ic = by_date.apply(lambda group: group["pred"].corr(group["label"]))
+    # Spearman is Pearson on ranks. Rank only complete pairs, keeping
+    # average ranks for ties and dates without any pairs in the result.
+    ranks = df.where(df.notna().all(axis=1)).groupby(date_col).rank().astype(float)
+    centered = ranks - ranks.groupby(date_col).transform("mean")
+    cross = (centered["pred"] * centered["label"]).groupby(date_col).sum()
+    squares = centered.pow(2).groupby(date_col).sum()
+    ric = cross / (squares["pred"] * squares["label"]).pow(0.5)
     if dropna:
         return ic.dropna(), ric.dropna()
     else:
