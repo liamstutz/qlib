@@ -367,7 +367,10 @@ class CSZFillna(Processor):
 
     def __call__(self, df):
         cols = get_group_columns(df, self.fields_group)
-        df[cols] = df[cols].groupby("datetime", group_keys=False).apply(lambda x: x.fillna(x.mean()))
+        # Transform keeps the original row order even with duplicate index labels.
+        values = df[cols]
+        means = values.groupby(level="datetime", sort=False).transform("mean")
+        df[cols] = values.fillna(means)
         return df
 
 
