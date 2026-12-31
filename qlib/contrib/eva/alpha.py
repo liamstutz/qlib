@@ -104,13 +104,33 @@ def calc_long_short_return(
         df.dropna(inplace=True)
     group = df.groupby(level=date_col, group_keys=False)
 
-    def N(x):
-        return int(len(x) * quantile)
+    if not group.ngroups:
+        average = group["label"].mean()
+        return average.rename(None), average
 
-    r_long = group.apply(lambda x: x.nlargest(N(x), columns="pred").label.mean())
-    r_short = group.apply(lambda x: x.nsmallest(N(x), columns="pred").label.mean())
-    r_avg = group.label.mean()
-    return (r_long - r_short) / 2, r_avg
+    # Preserve scalar reduction semantics for nullable labels, especially
+    # when subtracting two infinite means.
+    if isinstance(df["label"].dtype, pd.api.extensions.ExtensionDtype):
+
+        def N(x):
+            return int(len(x) * quantile)
+
+        r_long = group.apply(lambda x: x.nlargest(N(x), columns="pred").label.mean())
+        r_short = group.apply(lambda x: x.nsmallest(N(x), columns="pred").label.mean())
+        r_avg = group.label.mean()
+        return (r_long - r_short) / 2, r_avg
+
+    # Match nlargest/nsmallest: take the first rows at a tied cutoff,
+    # using missing scores only when fewer than the requested count are valid.
+    count = group["pred"].transform("size") * quantile
+
+    def tail_mean(ascending):
+        ranks = group["pred"].rank(method="first", ascending=ascending, na_option="bottom")
+        selected = df["label"].where(ranks <= count)
+        return selected.groupby(level=date_col).mean()
+
+    spread = (tail_mean(False) - tail_mean(True)) / 2
+    return spread.rename(None), group["label"].mean()
 
 
 def pred_autocorr(pred: pd.Series, lag=1, inst_col="instrument", date_col="datetime"):
