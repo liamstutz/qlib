@@ -319,7 +319,15 @@ class CSZScoreNorm(Processor):
         with pd.option_context("mode.chained_assignment", None):
             for g in self.fields_group:
                 cols = get_group_columns(df, g)
-                df[cols] = df[cols].groupby("datetime", group_keys=False).apply(self.zscore_func)
+                values = df[cols]
+                if df.index.is_unique:
+                    df[cols] = values.groupby("datetime", group_keys=False).apply(self.zscore_func)
+                else:
+                    # Repeated labels cannot identify individual rows after grouping.
+                    dates = df.index.get_level_values("datetime")
+                    values = values.reset_index(drop=True)
+                    normalized = values.groupby(dates, group_keys=False).apply(self.zscore_func)
+                    df[cols] = normalized.reindex(values.index).set_axis(df.index)
         return df
 
 
