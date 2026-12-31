@@ -158,27 +158,29 @@ class NumpyQuote(BaseQuote):
         if stock_id not in self.get_all_stock():
             return None
 
-        # single data
-        # If it don't consider the classification of single data, it will consume a lot of time.
+        quotes = self.data[stock_id]
         if is_single_value(start_time, end_time, self.freq, self.region):
-            # this is a very special case.
-            # skip aggregating function to speed-up the query calculation
-
-            # FIXME:
-            # it will go to the else logic when it comes to the
-            # 1) the day before holiday when daily trading
-            # 2) the last minute of the day when intraday trading
+            # The session-close heuristic only looks at the start time. A
+            # closed interval can also include the first bar after the break.
             try:
-                return self.data[stock_id].loc[start_time, field]
+                row = quotes.index.index(start_time)
             except KeyError:
-                return None
-        else:
-            data = self.data[stock_id].loc[start_time:end_time, field]
-            if data.empty:
-                return None
-            if method is not None:
-                data = self._agg_data(data, method)
-            return data
+                # A short window can contain a bar even if it starts between bars.
+                if start_time == end_time:
+                    return None
+            else:
+                if start_time == end_time or row + 1 == len(quotes.index) or quotes.index[row + 1] > end_time:
+                    try:
+                        return quotes.data[row, quotes.columns.index(field)]
+                    except KeyError:
+                        return None
+
+        data = quotes.loc[start_time:end_time, field]
+        if data.empty:
+            return None
+        if method is not None:
+            data = self._agg_data(data, method)
+        return data
 
     @staticmethod
     def _agg_data(data: IndexData, method: str) -> Union[IndexData, np.ndarray, None]:
