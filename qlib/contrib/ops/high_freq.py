@@ -38,7 +38,7 @@ def get_calendar_day(freq="1min", future=False):
 
 def get_calendar_minute(freq="day", future=False):
     """Load High-Freq Calendar Minute Using Memcache"""
-    flag = f"{freq}_future_{future}_day"
+    flag = f"{freq}_future_{future}_minute"
     if flag in H["c"]:
         _calendar = H["c"][flag]
     else:
