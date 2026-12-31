@@ -85,6 +85,9 @@ class DayCumsum(ElemOperator):
         self.end_id = time_to_day_index(self.end) // self.data_granularity
         assert 240 % self.data_granularity == 0
 
+    def __str__(self):
+        return f"{type(self).__name__}({self.feature},'{self.start:%H:%M}','{self.end:%H:%M}',{self.data_granularity})"
+
     def period_cusum(self, df):
         df = df.copy()
         assert len(df) == 240 // self.data_granularity
@@ -263,6 +266,9 @@ class Cut(ElemOperator):
             raise ValueError("Cut operator l shoud > 0 and r should < 0")
 
         super(Cut, self).__init__(feature)
+
+    def __str__(self):
+        return f"{type(self).__name__}({self.feature},{self.left},{self.right})"
 
     def _load_internal(self, instrument, start_index, end_index, freq):
         series = self.feature.load(instrument, start_index, end_index, freq)
